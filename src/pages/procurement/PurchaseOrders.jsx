@@ -13,6 +13,8 @@ import { Select } from '../../components/ui/Select';
 import { Badge } from '../../components/ui/Badge';
 import { Alert } from '../../components/ui/Alert';
 import { ReasonModal } from '../../components/ui/ReasonModal';
+import { CurrencySelector } from '../../components/ui/CurrencySelector';
+import { TaxBreakdown } from '../../components/ui/TaxBreakdown';
 import { formatCurrency, formatDate, getErrorMessage }
   from '../../utils/helpers';
 
@@ -34,6 +36,8 @@ export function PurchaseOrders() {
 
   const [form, setForm] = useState({
     vendorId: '',
+    currency: 'INR',
+    tdsCategory: 'goods',
     vendorLatitude: '',
     vendorLongitude: '',
     items: [{ productId: '', quantity: '', unitPrice: '' }],
@@ -119,6 +123,8 @@ export function PurchaseOrders() {
   const resetForm = () => {
     setForm({
       vendorId: '',
+      currency: 'INR',
+      tdsCategory: 'goods',
       vendorLatitude: '',
       vendorLongitude: '',
       items: [{ productId: '', quantity: '', unitPrice: '' }],
@@ -167,9 +173,9 @@ export function PurchaseOrders() {
       render: (row) => <Badge status={row.status} text={row.status} />,
     },
     {
-      key: 'totalAmount',
-      label: 'Total',
-      render: (row) => formatCurrency(row.totalAmount),
+      key: 'grandTotal',
+      label: 'Grand Total (INR)',
+      render: (row) => formatCurrency(row.grandTotal ?? row.totalAmount),
     },
     {
       key: 'createdAt',
@@ -287,6 +293,8 @@ export function PurchaseOrders() {
 
                 createMutation.mutate({
                   vendorId: form.vendorId,
+                  currency: form.currency,
+                  tdsCategory: form.tdsCategory,
                   vendorLatitude: form.vendorLatitude
                     ? parseFloat(form.vendorLatitude) : null,
                   vendorLongitude: form.vendorLongitude
@@ -308,6 +316,30 @@ export function PurchaseOrders() {
               ({ ...p, vendorId: e.target.value }))}
             options={vendors}
             placeholder="Select vendor..." />
+
+          <div className="grid grid-cols-2 gap-3">
+            <CurrencySelector
+              value={form.currency}
+              onChange={c => setForm(p => ({ ...p, currency: c }))}
+            />
+            <Select
+              label="TDS Category"
+              name="tdsCategory"
+              value={form.tdsCategory}
+              onChange={e => setForm(p => ({ ...p, tdsCategory: e.target.value }))}
+              options={[
+                { value: 'goods', label: 'Goods (0.1%)' },
+                { value: 'services', label: 'Services (2%)' },
+                { value: 'professional', label: 'Professional (10%)' },
+              ]}
+            />
+          </div>
+
+          {form.currency !== 'INR' && (
+            <p className="text-xs text-gray-500">
+              Unit prices are in {form.currency}. They are converted to INR at the current rate.
+            </p>
+          )}
 
           <div>
             <div className="flex items-center justify-between mb-2">
@@ -417,6 +449,8 @@ export function PurchaseOrders() {
                 </tbody>
               </table>
             </div>
+
+            <TaxBreakdown order={selectedPO} />
           </div>
         )}
       </Modal>

@@ -1,9 +1,9 @@
-export function formatCurrency(amount) {
-    if(amount == null) return '₹0.00'
-    return new Intl.NumberFormat('en-IN', {
+export function formatCurrency(amount, currency = 'INR') {
+    const locale = currency === 'INR' ? 'en-IN' : 'en-US';
+    return new Intl.NumberFormat(locale, {
         style: 'currency',
-        currency: 'INR',
-    }).format(amount)
+        currency,
+    }).format(amount ?? 0);
 }
 
 export function formatDate(dateString) {

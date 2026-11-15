@@ -6,6 +6,7 @@ import { Navbar } from './Navbar';
 const PAGE_TITLES = {
   '/dashboard': 'Dashboard',
   '/admin/users': 'User Management',
+  '/admin/automation': 'Automation',
   '/inventory/products': 'Products',
   '/inventory/low-stock': 'Low Stock',
   '/procurement/vendors': 'Vendors',

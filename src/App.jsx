@@ -9,6 +9,7 @@ import { Register } from './pages/auth/Register';
 
 // admin
 import { UserManagement } from './pages/admin/UserManagement';
+import { AutomationSettings } from './pages/automation/AutomationSettings';
 
 // dashboard
 import { Dashboard } from './pages/Dashboard';
@@ -88,6 +89,11 @@ export default function App() {
                 <UserManagement />
               </ProtectedRoute>
             } />
+            <Route path="admin/automation" element={
+              <ProtectedRoute roles={['ADMIN']}>
+                <AutomationSettings />
+              </ProtectedRoute>
+            } />
 
             {/* inventory */}
             <Route path="inventory/products" element={
@@ -110,6 +116,11 @@ export default function App() {
             <Route path="procurement/orders" element={
               <ProtectedRoute roles={['ADMIN','PROC_MANAGER','PROC_EMPLOYEE']}>
                 <PurchaseOrders />
+              </ProtectedRoute>
+            } />
+            <Route path="procurement/automation" element={
+              <ProtectedRoute roles={['ADMIN','INV_MANAGER','PROC_MANAGER']}>
+                <AutomationSettings />
               </ProtectedRoute>
             } />
 
