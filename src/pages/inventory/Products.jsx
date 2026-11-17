@@ -2,18 +2,30 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { inventoryApi } from '../../api/inventory';
 import { useAuth } from '../../hooks/useAuth';
-import { Card, CardHeader } from '../../components/ui/Card';
+import { Card } from '../../components/ui/Card';
 import { Table } from '../../components/ui/Table';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
+import { Select } from '../../components/ui/Select';
+import { Badge } from '../../components/ui/Badge';
 import { Alert } from '../../components/ui/Alert';
 import { formatCurrency, getErrorMessage } from '../../utils/helpers';
+
+const CATEGORIES = {
+  PRODUCT: ['Raw Material', 'Finished Goods', 'Packaging', 'Consumables', 'Equipment', 'Other'],
+  SERVICE: ['Logistics', 'Maintenance', 'Consulting', 'Installation', 'Software', 'Other'],
+};
+
+const UOM = {
+  PRODUCT: ['units', 'kg', 'litre', 'box', 'pack'],
+  SERVICE: ['hours', 'days', 'job', 'month'],
+};
 
 export function Products() {
   const { role } = useAuth();
   const qc = useQueryClient();
-  const canEdit = ['ADMIN','INV_MANAGER'].includes(role);
+  const canEdit = ['ADMIN', 'INV_MANAGER'].includes(role);
 
   const [showCreate, setShowCreate] = useState(false);
   const [showStock, setShowStock] = useState(false);
@@ -21,13 +33,23 @@ export function Products() {
   const [error, setError] = useState('');
 
   const [form, setForm] = useState({
-    sku: '', name: '', category: '',
-    unitPrice: '', unitOfMeasure: 'units', description: '',
+    itemType: 'PRODUCT',
+    sku: '',
+    name: '',
+    category: '',
+    unitPrice: '',
+    unitOfMeasure: 'units',
+    hsnCode: '',
+    gstRate: 18,
+    description: '',
   });
 
   const [stockForm, setStockForm] = useState({
     locationId: '', changeQty: '', reason: 'purchase_order',
   });
+
+  const currentCategoryOptions = CATEGORIES[form.itemType] || [];
+  const currentUomOptions = UOM[form.itemType] || [];
 
   const { data, isLoading } = useQuery({
     queryKey: ['products'],
@@ -39,8 +61,17 @@ export function Products() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['products'] });
       setShowCreate(false);
-      setForm({ sku:'',name:'',category:'',unitPrice:'',
-                unitOfMeasure:'units',description:'' });
+      setForm({
+        itemType: 'PRODUCT',
+        sku: '',
+        name: '',
+        category: '',
+        unitPrice: '',
+        unitOfMeasure: 'units',
+        hsnCode: '',
+        gstRate: 18,
+        description: '',
+      });
     },
     onError: (err) => setError(getErrorMessage(err)),
   });
@@ -50,7 +81,7 @@ export function Products() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['products'] });
       setShowStock(false);
-      setStockForm({ locationId:'', changeQty:'', reason:'purchase_order' });
+      setStockForm({ locationId: '', changeQty: '', reason: 'purchase_order' });
     },
     onError: (err) => setError(getErrorMessage(err)),
   });
@@ -61,6 +92,16 @@ export function Products() {
     { key: 'sku', label: 'SKU' },
     { key: 'name', label: 'Product Name' },
     { key: 'category', label: 'Category' },
+    {
+      key: 'itemType',
+      label: 'Type',
+      render: (row) => (
+        <Badge
+          status={row.itemType === 'SERVICE' ? 'SUBMITTED' : 'ACTIVE'}
+          text={row.itemType === 'SERVICE' ? 'Service' : 'Product'}
+        />
+      ),
+    },
     {
       key: 'unitPrice',
       label: 'Unit Price',
@@ -84,21 +125,23 @@ export function Products() {
       key: 'actions',
       label: '',
       render: (row) => (
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => {
-            setSelectedProduct(row);
-            setShowStock(true);
-            setError('');
-          }}
-        >
-          Update Stock
-        </Button>
+        row.itemType !== 'SERVICE' && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setSelectedProduct(row);
+              setShowStock(true);
+              setError('');
+            }}
+          >
+            Update Stock
+          </Button>
+        )
       ),
     }] : []),
   ];
-// console.log('token:', localStorage.getItem('accessToken'));
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
@@ -126,11 +169,10 @@ export function Products() {
         </div>
       </Card>
 
-      {/* create product modal */}
       <Modal
         isOpen={showCreate}
         onClose={() => { setShowCreate(false); setError(''); }}
-        title="Add New Product"
+        title={form.itemType === 'SERVICE' ? 'Add New Service' : 'Add New Product'}
         footer={
           <>
             <Button variant="secondary"
@@ -142,42 +184,111 @@ export function Products() {
               onClick={() => createMutation.mutate({
                 ...form,
                 unitPrice: parseFloat(form.unitPrice),
+                gstRate: Number(form.gstRate),
+                category: form.category || currentCategoryOptions[0],
+                unitOfMeasure: form.unitOfMeasure || currentUomOptions[0],
               })}
             >
-              Create Product
+              {form.itemType === 'SERVICE' ? 'Create Service' : 'Create Product'}
             </Button>
           </>
         }
       >
         <div className="flex flex-col gap-4">
           {error && <Alert type="error" message={error} />}
+
+          <div className="flex gap-2">
+            {['PRODUCT', 'SERVICE'].map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setForm((p) => ({
+                  ...p,
+                  itemType: t,
+                  category: '',
+                  unitOfMeasure: UOM[t][0],
+                }))}
+                className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors
+                  ${form.itemType === t
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'bg-white text-gray-700 border-gray-300'}`}
+              >
+                {t === 'PRODUCT' ? 'Product' : 'Service'}
+              </button>
+            ))}
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
-            <Input label="SKU" name="sku" value={form.sku} required
-              onChange={e => setForm(p => ({ ...p, sku: e.target.value }))} />
-            <Input label="Unit of Measure" name="unitOfMeasure"
+            <Input
+              label={form.itemType === 'SERVICE' ? 'Service Code (optional)' : 'SKU (optional)'}
+              name="sku"
+              value={form.sku}
+              placeholder="Auto-generated if blank"
+              onChange={e => setForm(p => ({ ...p, sku: e.target.value }))}
+            />
+            <Select
+              label="Unit of Measure"
+              name="unitOfMeasure"
               value={form.unitOfMeasure}
-              onChange={e => setForm(p =>
-                ({ ...p, unitOfMeasure: e.target.value }))} />
+              options={currentUomOptions.map(u => ({ value: u, label: u }))}
+              onChange={e => setForm(p => ({ ...p, unitOfMeasure: e.target.value }))}
+              placeholder="Select unit"
+            />
           </div>
-          <Input label="Product Name" name="name" value={form.name} required
-            onChange={e => setForm(p => ({ ...p, name: e.target.value }))} />
+
+          <Input
+            label="Product Name"
+            name="name"
+            value={form.name}
+            required
+            onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
+          />
+
           <div className="grid grid-cols-2 gap-4">
-            <Input label="Category" name="category" value={form.category}
-              onChange={e => setForm(p =>
-                ({ ...p, category: e.target.value }))} />
-            <Input label="Unit Price (₹)" name="unitPrice" type="number"
-              value={form.unitPrice} required
-              onChange={e => setForm(p =>
-                ({ ...p, unitPrice: e.target.value }))} />
+            <Select
+              label="Category"
+              name="category"
+              value={form.category}
+              options={currentCategoryOptions.map(c => ({ value: c, label: c }))}
+              onChange={e => setForm(p => ({ ...p, category: e.target.value }))}
+              placeholder="Select category"
+            />
+            <Input
+              label="Unit Price (₹)"
+              name="unitPrice"
+              type="number"
+              value={form.unitPrice}
+              required
+              onChange={e => setForm(p => ({ ...p, unitPrice: e.target.value }))}
+            />
           </div>
-          <Input label="Description" name="description"
+
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label={form.itemType === 'SERVICE' ? 'SAC Code' : 'HSN Code'}
+              name="hsnCode"
+              value={form.hsnCode}
+              onChange={e => setForm(p => ({ ...p, hsnCode: e.target.value }))}
+            />
+            <Select
+              label="GST Rate"
+              name="gstRate"
+              value={form.gstRate}
+              options={[0, 5, 12, 18, 28].map(r => ({ value: r, label: `${r}%` }))}
+              onChange={e => setForm(p => ({ ...p, gstRate: Number(e.target.value) }))}
+              placeholder="Select GST"
+            />
+          </div>
+
+          <Input
+            label="Description"
+            name="description"
             value={form.description}
-            onChange={e => setForm(p =>
-              ({ ...p, description: e.target.value }))} />
+            onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
+          />
         </div>
       </Modal>
 
-      {/* update stock modal */}
       <Modal
         isOpen={showStock}
         onClose={() => { setShowStock(false); setError(''); }}
@@ -211,8 +322,7 @@ export function Products() {
             name="locationId"
             type="number"
             value={stockForm.locationId}
-            onChange={e => setStockForm(p =>
-              ({ ...p, locationId: e.target.value }))}
+            onChange={e => setStockForm(p => ({ ...p, locationId: e.target.value }))}
             placeholder="Warehouse location ID"
             required
           />
@@ -221,8 +331,7 @@ export function Products() {
             name="changeQty"
             type="number"
             value={stockForm.changeQty}
-            onChange={e => setStockForm(p =>
-              ({ ...p, changeQty: e.target.value }))}
+            onChange={e => setStockForm(p => ({ ...p, changeQty: e.target.value }))}
             placeholder="Positive = stock in, negative = stock out"
             required
           />
@@ -232,12 +341,10 @@ export function Products() {
             </label>
             <select
               value={stockForm.reason}
-              onChange={e => setStockForm(p =>
-                ({ ...p, reason: e.target.value }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg
-                text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              onChange={e => setStockForm(p => ({ ...p, reason: e.target.value }))}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              {['purchase_order','sale','adjustment','transfer','return']
+              {['purchase_order', 'sale', 'adjustment', 'transfer', 'return']
                 .map(r => (
                   <option key={r} value={r}>
                     {r.replace('_', ' ').toUpperCase()}

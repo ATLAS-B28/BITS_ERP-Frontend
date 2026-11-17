@@ -23,6 +23,12 @@ export const financeApi = {
   createBudget: (data) =>
     api.post('/finance/budgets', data),
 
+  approveBudget: (id) =>
+    api.patch(`/finance/budgets/${id}/approve`),
+
+  closeBudget: (id) =>
+    api.patch(`/finance/budgets/${id}/close`),
+
   // projections
   calculateProjection: (basisMonths = 3) =>
     api.post(`/finance/projections/calculate?basisMonths=${basisMonths}`),

@@ -61,10 +61,10 @@ function ZoneCard({ zone, products, isSelected, onClick }) {
       <p className="text-xs text-gray-500 mb-3">total units</p>
 
       {products.slice(0, 3).map(p => (
-        <div key={p.product?.id || p.id} className="mb-2">
+        <div key={p.id} className="mb-2">
           <div className="flex justify-between text-xs">
             <span className="text-gray-600 truncate max-w-[120px]">
-              {p.product?.name || 'Product'}
+              {p.productName || p.product?.name || 'Product'}
             </span>
             <span className="font-medium text-gray-800">{p.quantity}</span>
           </div>
@@ -304,6 +304,10 @@ export function WarehouseFloorPlan() {
                   lg:grid-cols-3 gap-4">
                   {selectedZoneProducts.map(item => {
                     const isLow = item.quantity <= item.reorderLevel;
+                    const productName = item.productName || item.product?.name || 'Product';
+                    const sku = item.sku || item.product?.sku || '—';
+                    const unitPrice = item.unitPrice ?? item.product?.unitPrice ?? 0;
+
                     return (
                       <div key={item.id}
                         className={`p-4 rounded-xl border
@@ -314,10 +318,10 @@ export function WarehouseFloorPlan() {
                         <div className="flex items-start justify-between">
                           <div>
                             <p className="text-sm font-semibold text-gray-800">
-                              {item.product?.name || 'Product'}
+                              {productName}
                             </p>
                             <p className="text-xs text-gray-500 mt-0.5">
-                              SKU: {item.product?.sku || '—'}
+                              SKU: {sku}
                             </p>
                           </div>
                           {isLow && (
@@ -334,9 +338,7 @@ export function WarehouseFloorPlan() {
                             </p>
                           </div>
                           <p className="text-sm font-medium text-gray-600">
-                            {formatCurrency(
-                              item.product?.unitPrice * item.quantity
-                            )}
+                            {formatCurrency(unitPrice * item.quantity)}
                           </p>
                         </div>
                         <StockBar

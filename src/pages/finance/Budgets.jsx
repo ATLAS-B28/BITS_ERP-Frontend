@@ -20,7 +20,7 @@ const MODULE_OPTIONS = [
 export function Budgets() {
   const { role } = useAuth();
   const qc = useQueryClient();
-  const canManage = ['ADMIN','FIN_MANAGER'].includes(role);
+  const canManage = ['ADMIN', 'FIN_MANAGER', 'FIN_EMPLOYEE'].includes(role);
 
   const [showModal, setShowModal] = useState(false);
   const [error, setError] = useState('');
@@ -44,6 +44,13 @@ export function Budgets() {
         allocatedAmount:'', periodStart:'', periodEnd:'',
       });
     },
+    onError: (err) => setError(getErrorMessage(err)),
+  });
+
+  const actionMutation = useMutation({
+    mutationFn: ({ id, action }) =>
+      action === 'approve' ? financeApi.approveBudget(id) : financeApi.closeBudget(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['budgets'] }),
     onError: (err) => setError(getErrorMessage(err)),
   });
 
@@ -118,6 +125,41 @@ export function Budgets() {
       label: 'Status',
       render: (row) => <Badge status={row.status} text={row.status} />,
     },
+    {
+      key: 'actions',
+      label: '',
+      render: (row) => canManage && (
+        <div className="flex items-center gap-2">
+          {row.status === 'DRAFT' && (
+            <>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => actionMutation.mutate({ id: row.id, action: 'approve' })}
+              >
+                Approve
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => actionMutation.mutate({ id: row.id, action: 'close' })}
+              >
+                Reject
+              </Button>
+            </>
+          )}
+          {(row.status === 'ACTIVE' || row.status === 'EXCEEDED') && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => actionMutation.mutate({ id: row.id, action: 'close' })}
+            >
+              Close
+            </Button>
+          )}
+        </div>
+      ),
+    },
   ];
 
   return (
@@ -135,6 +177,10 @@ export function Budgets() {
           </Button>
         )}
       </div>
+
+      {error && (
+        <Alert type="error" message={error} />
+      )}
 
       <Card padding={false}>
         <div className="p-6">

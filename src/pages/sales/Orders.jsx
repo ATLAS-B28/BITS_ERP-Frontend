@@ -13,6 +13,7 @@ import { Select } from '../../components/ui/Select';
 import { Badge } from '../../components/ui/Badge';
 import { Alert } from '../../components/ui/Alert';
 import { ReasonModal } from '../../components/ui/ReasonModal';
+import { TaxBreakdown } from '../../components/ui/TaxBreakdown';
 import { formatCurrency, formatDate, getErrorMessage }
   from '../../utils/helpers';
 
@@ -447,22 +448,27 @@ export function Orders() {
                   </tr>
                 </thead>
                 <tbody>
-                  {selectedOrder.items?.map(item => (
-                    <tr key={item.id}
-                      className="border-b border-gray-100">
-                      <td className="py-2">{item.productName}</td>
-                      <td className="py-2">{item.quantity}</td>
-                      <td className="py-2">
-                        {formatCurrency(item.unitPrice)}
-                      </td>
-                      <td className="py-2 font-medium">
-                        {formatCurrency(item.totalPrice)}
-                      </td>
-                    </tr>
-                  ))}
+                  {selectedOrder.items?.map(item => {
+                    const orderCurrency = selectedOrder.currency || 'INR';
+                    return (
+                      <tr key={item.id}
+                        className="border-b border-gray-100">
+                        <td className="py-2">{item.productName}</td>
+                        <td className="py-2">{item.quantity}</td>
+                        <td className="py-2">
+                          {formatCurrency(item.unitPrice, orderCurrency)}
+                        </td>
+                        <td className="py-2 font-medium">
+                          {formatCurrency(item.totalPrice, orderCurrency)}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
+
+            <TaxBreakdown order={selectedOrder} />
           </div>
         )}
       </Modal>
