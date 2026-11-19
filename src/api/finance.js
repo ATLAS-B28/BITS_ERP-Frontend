@@ -20,6 +20,9 @@ export const financeApi = {
   getBudgetStatus: (module) =>
     api.get(`/finance/budgets/status/${module}`),
 
+  getCategories: (module) =>
+    api.get('/finance/categories', { params: module ? { module } : {} }),
+
   createBudget: (data) =>
     api.post('/finance/budgets', data),
 

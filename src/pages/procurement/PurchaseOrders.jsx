@@ -111,6 +111,9 @@ export function PurchaseOrders() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['po-orders'] });
+      qc.invalidateQueries({ queryKey: ['budgets'] });
+      qc.invalidateQueries({ queryKey: ['finance-summary'] });
+      qc.invalidateQueries({ queryKey: ['ledger'] });
       setShowDetail(false);
       setShowReasonModal(false);
       setReasonAction(null);
