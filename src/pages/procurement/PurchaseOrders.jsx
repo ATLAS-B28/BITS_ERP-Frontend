@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { procurementApi } from '../../api/procurement';
 import { inventoryApi } from '../../api/inventory';
+import { financeApi } from '../../api/finance';
 import { useAuth } from '../../hooks/useAuth';
 import { getPOActions } from '../../utils/erpActions';
 import { Card, CardHeader } from '../../components/ui/Card';
@@ -36,6 +37,7 @@ export function PurchaseOrders() {
 
   const [form, setForm] = useState({
     vendorId: '',
+    budgetId: '',
     currency: 'INR',
     tdsCategory: 'goods',
     vendorLatitude: '',
@@ -56,6 +58,11 @@ export function PurchaseOrders() {
   const { data: productData } = useQuery({
     queryKey: ['products'],
     queryFn: () => inventoryApi.getProducts(),
+  });
+
+  const { data: budgetData } = useQuery({
+    queryKey: ['budgets-available'],
+    queryFn: () => financeApi.getAvailableBudgets('PROCUREMENT'),
   });
 
   const { data: vendorDetailData } = useQuery({
@@ -81,6 +88,12 @@ export function PurchaseOrders() {
 
   const products = (productData?.data?.data || []).map(p => ({
     value: p.id, label: `${p.sku} — ${p.name}`,
+  }));
+
+  const budgetRows = budgetData?.data?.data || [];
+  const budgets = budgetRows.map(b => ({
+    value: b.id,
+    label: `${b.name}${b.categoryName ? ' · ' + b.categoryName : ''} — ₹${Number(b.availableAmount).toLocaleString('en-IN')} available`,
   }));
 
   const createMutation = useMutation({
@@ -110,8 +123,10 @@ export function PurchaseOrders() {
       return handler(id, reason);
     },
     onSuccess: () => {
+      setError('');
       qc.invalidateQueries({ queryKey: ['po-orders'] });
       qc.invalidateQueries({ queryKey: ['budgets'] });
+      qc.invalidateQueries({ queryKey: ['budgets-available'] });
       qc.invalidateQueries({ queryKey: ['finance-summary'] });
       qc.invalidateQueries({ queryKey: ['ledger'] });
       setShowDetail(false);
@@ -126,6 +141,7 @@ export function PurchaseOrders() {
   const resetForm = () => {
     setForm({
       vendorId: '',
+      budgetId: '',
       currency: 'INR',
       tdsCategory: 'goods',
       vendorLatitude: '',
@@ -169,6 +185,10 @@ export function PurchaseOrders() {
       render: (row) => (
         <span className="font-medium text-gray-800">{row.vendorName}</span>
       ),
+    },
+    {
+      key: 'budgetName',
+      label: 'Budget',
     },
     {
       key: 'status',
@@ -237,9 +257,9 @@ export function PurchaseOrders() {
           </Button>
         )}
       </div>
-{error && (
-  <Alert type="error" message={error} onClose={() => setError('')} />
-)}
+      {error && !showCreate && (
+        <Alert type="error" message={error} onClose={() => setError('')} />
+      )}
       <Card padding={false}>
         <div className="p-6">
           <Table columns={columns} data={orders}
@@ -289,6 +309,10 @@ export function PurchaseOrders() {
                   setError('Please select a vendor');
                   return;
                 }
+                if (!form.budgetId) {
+                  setError('Select a budget');
+                  return;
+                }
                 if (validItems.length === 0) {
                   setError('Please add at least one complete item');
                   return;
@@ -296,6 +320,7 @@ export function PurchaseOrders() {
 
                 createMutation.mutate({
                   vendorId: form.vendorId,
+                  budgetId: Number(form.budgetId),
                   currency: form.currency,
                   tdsCategory: form.tdsCategory,
                   vendorLatitude: form.vendorLatitude
@@ -319,6 +344,37 @@ export function PurchaseOrders() {
               ({ ...p, vendorId: e.target.value }))}
             options={vendors}
             placeholder="Select vendor..." />
+
+          <Select label="Budget" name="budgetId" value={form.budgetId} required
+            onChange={e => setForm(p => ({ ...p, budgetId: e.target.value }))
+            }
+            options={budgets} placeholder="Select budget..." />
+          {budgets.length === 0 && (
+            <p className="text-xs text-red-500">
+              No active procurement budget covers today. Ask finance to create or approve one.
+            </p>
+          )}
+          {(() => {
+            const sel = budgetRows.find(b => String(b.id) === String(form.budgetId));
+            if (!sel) return null;
+            const entered = form.items.reduce((s, i) => {
+              const q = parseFloat(i.quantity), p = parseFloat(i.unitPrice);
+              return s + (isNaN(q) || isNaN(p) ? 0 : q * p);
+            }, 0);
+            const avail = Number(sel.availableAmount);
+            const over = form.currency === 'INR' && entered > avail;
+            return (
+              <div className={`p-3 rounded-lg text-sm border ${over ? 'bg-red-50 border-red-200' : 'bg-gray-50 border-gray-200'}`}>
+                <div className="flex justify-between"><span className="text-gray-500">Budget available</span>
+                  <span className="font-medium">₹{avail.toLocaleString('en-IN')}</span></div>
+                <div className="flex justify-between"><span className="text-gray-500">This PO (before GST)</span>
+                  <span className="font-medium">{form.currency} {entered.toFixed(2)}</span></div>
+                {over && <p className="text-xs text-red-600 mt-1">
+                  Over the available budget. It will be blocked on submit.</p>}
+                {!over && <p className="text-xs text-gray-400 mt-1">GST is added on save. The final check runs on submit.</p>}
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-2 gap-3">
             <CurrencySelector
@@ -402,6 +458,12 @@ export function PurchaseOrders() {
                 <p className="text-xs text-gray-500">Status</p>
                 <Badge status={selectedPO.status}
                   text={selectedPO.status} />
+              </div>
+              <div>
+                <p className="text-xs text-gray-500">Budget</p>
+                <p className="font-medium text-sm">
+                  {selectedPO.budgetName || '—'}
+                </p>
               </div>
               <div>
                 <p className="text-xs text-gray-500">Total Amount</p>
