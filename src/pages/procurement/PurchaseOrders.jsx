@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { procurementApi } from '../../api/procurement';
 import { inventoryApi } from '../../api/inventory';
 import { financeApi } from '../../api/finance';
+import { gisApi } from '../../api/gis';
 import { useAuth } from '../../hooks/useAuth';
 import { getPOActions } from '../../utils/erpActions';
 import { Card, CardHeader } from '../../components/ui/Card';
@@ -33,6 +34,8 @@ export function PurchaseOrders() {
   const [showReasonModal, setShowReasonModal] = useState(false);
   const [selectedPO, setSelectedPO] = useState(null);
   const [reasonAction, setReasonAction] = useState(null);
+  const [receiveTarget, setReceiveTarget] = useState(null);
+  const [warehouseId, setWarehouseId] = useState('');
   const [error, setError] = useState('');
 
   const [form, setForm] = useState({
@@ -71,6 +74,11 @@ export function PurchaseOrders() {
     enabled: !!form.vendorId,
   });
 
+  const { data: whData } = useQuery({
+    queryKey: ['warehouses'],
+    queryFn: () => gisApi.getByType('warehouse'),
+  });
+
   useEffect(() => {
     if (vendorDetailData?.data?.data) {
       const vendor = vendorDetailData.data.data;
@@ -96,6 +104,10 @@ export function PurchaseOrders() {
     label: `${b.name}${b.categoryName ? ' · ' + b.categoryName : ''} — ₹${Number(b.availableAmount).toLocaleString('en-IN')} available`,
   }));
 
+  const warehouses = (whData?.data?.data || []).map(w => ({
+    value: w.id, label: `${w.name} (${w.city})`,
+  }));
+
   const createMutation = useMutation({
     mutationFn: (data) => procurementApi.createOrder(data),
     onSuccess: () => {
@@ -107,31 +119,24 @@ export function PurchaseOrders() {
   });
 
   const actionMutation = useMutation({
-    mutationFn: ({ id, action, reason }) => {
+    mutationFn: ({ id, action, reason, locationId }) => {
       const map = {
-        submit: procurementApi.submitOrder,
-        approve: procurementApi.approveOrder || procurementApi.approvedOrders,
-        reject: procurementApi.rejectOrder,
-        receive: procurementApi.receiveOrder,
+        submit: () => procurementApi.submitOrder(id),
+        approve: () => procurementApi.approveOrder(id),
+        reject: () => procurementApi.rejectOrder(id, reason),
+        receive: () => procurementApi.receiveOrder(id, locationId),
       };
-
-      const handler = map[action];
-      if (!handler) {
-        throw new Error(`Unsupported purchase order action: ${action}`);
-      }
-
-      return handler(id, reason);
+      return map[action]();
     },
     onSuccess: () => {
       setError('');
+      setReceiveTarget(null);
+      setWarehouseId('');
       qc.invalidateQueries({ queryKey: ['po-orders'] });
       qc.invalidateQueries({ queryKey: ['budgets'] });
       qc.invalidateQueries({ queryKey: ['budgets-available'] });
-      qc.invalidateQueries({ queryKey: ['finance-summary'] });
-      qc.invalidateQueries({ queryKey: ['ledger'] });
+      qc.invalidateQueries({ queryKey: ['inventory-by-location'] });
       setShowDetail(false);
-      setShowReasonModal(false);
-      setReasonAction(null);
     },
     onError: (err) => setError(
       console.log('ACTION ERROR:', err.response?.status, err.response?.data),
@@ -223,13 +228,11 @@ export function PurchaseOrders() {
                   if (a.action === 'reject') {
                     setReasonAction({ id: row.id, action: a.action });
                     setShowReasonModal(true);
-                    return;
+                  } else if (a.action === 'receive') {
+                    setReceiveTarget(row);
+                  } else {
+                    actionMutation.mutate({ id: row.id, action: a.action });
                   }
-
-                  actionMutation.mutate({
-                    id: row.id,
-                    action: a.action,
-                  });
                 }}>
                 {a.label}
               </Button>
@@ -257,7 +260,7 @@ export function PurchaseOrders() {
           </Button>
         )}
       </div>
-      {error && !showCreate && (
+      {error && !showCreate && !receiveTarget && (
         <Alert type="error" message={error} onClose={() => setError('')} />
       )}
       <Card padding={false}>
@@ -518,6 +521,33 @@ export function PurchaseOrders() {
             <TaxBreakdown order={selectedPO} />
           </div>
         )}
+      </Modal>
+
+      <Modal
+        isOpen={!!receiveTarget}
+        onClose={() => { setReceiveTarget(null); setWarehouseId(''); }}
+        title={`Receive PO — ${receiveTarget?.vendorName}`}
+        footer={<>
+          <Button variant="secondary"
+            onClick={() => { setReceiveTarget(null); setWarehouseId(''); }}>Cancel</Button>
+          <Button loading={actionMutation.isPending} disabled={!warehouseId}
+            onClick={() => actionMutation.mutate({
+              id: receiveTarget.id, action: 'receive', locationId: Number(warehouseId),
+            })}>
+            Confirm Receipt
+          </Button>
+        </>}
+      >
+        <div className="flex flex-col gap-3">
+          {error && <Alert type="error" message={error} />}
+          <p className="text-sm text-gray-600">
+            Stock is added to the warehouse you pick. A product with no stock row
+            there gets one automatically. Services are skipped.
+          </p>
+          <Select label="Receiving Warehouse" value={warehouseId} required
+            onChange={e => setWarehouseId(e.target.value)}
+            options={warehouses} placeholder="Select warehouse..." />
+        </div>
       </Modal>
     </div>
   );

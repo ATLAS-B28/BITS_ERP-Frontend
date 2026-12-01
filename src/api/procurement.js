@@ -48,6 +48,6 @@ export const procurementApi = {
     rejectOrder: (orderId, reason) =>
         api.patch(`/procurement/orders/${orderId}/reject`, reason ? { reason } : {}),
 
-    receiveOrder: (orderId) =>
-        api.patch(`/procurement/orders/${orderId}/receive`),
+    receiveOrder: (orderId, locationId) =>
+        api.patch(`/procurement/orders/${orderId}/receive`, { locationId }),
 }
