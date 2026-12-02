@@ -97,11 +97,14 @@ export function Budgets() {
     { key: 'committedAmount', label: 'Committed',
       render: r => <span className="text-yellow-600">{formatCurrency(r.committedAmount)}</span> },
     { key: 'availableAmount', label: 'Available',
-      render: r => (
-        <span className={`font-medium ${r.availableAmount < 0 ? 'text-red-600' : 'text-green-600'}`}>
-          {formatCurrency(r.availableAmount)}
-        </span>
-      ) },
+      render: r => {
+        const avail = Number(r.allocatedAmount) - Number(r.spentAmount) - Number(r.committedAmount || 0);
+        return (
+          <span className={`font-medium ${avail < 0 ? 'text-red-600' : 'text-green-600'}`}>
+            {formatCurrency(avail)}
+          </span>
+        );
+      } },
     { key: 'usage', label: 'Used',
       render: r => {
         const pct = r.allocatedAmount > 0

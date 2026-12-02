@@ -34,7 +34,6 @@ export function Products() {
 
   const [form, setForm] = useState({
     itemType: 'PRODUCT',
-    sku: '',
     name: '',
     category: '',
     unitPrice: '',
@@ -63,7 +62,6 @@ export function Products() {
       setShowCreate(false);
       setForm({
         itemType: 'PRODUCT',
-        sku: '',
         name: '',
         category: '',
         unitPrice: '',
@@ -219,13 +217,6 @@ export function Products() {
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <Input
-              label={form.itemType === 'SERVICE' ? 'Service Code (optional)' : 'SKU (optional)'}
-              name="sku"
-              value={form.sku}
-              placeholder="Auto-generated if blank"
-              onChange={e => setForm(p => ({ ...p, sku: e.target.value }))}
-            />
             <Select
               label="Unit of Measure"
               name="unitOfMeasure"
