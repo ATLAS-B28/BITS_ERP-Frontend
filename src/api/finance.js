@@ -7,8 +7,8 @@ export const financeApi = {
   getLedgerByType: (type) =>
     api.get(`/finance/ledger/${type}`),
 
-  getSummary: () =>
-    api.get('/finance/summary'),
+  getSummary: (month) =>
+    api.get('/finance/summary', { params: month ? { month } : {} }),
 
   // budgets
   getBudgets: () =>

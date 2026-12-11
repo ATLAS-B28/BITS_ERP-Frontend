@@ -17,10 +17,11 @@ export function FinanceSummary() {
   const canManage = ['ADMIN', 'FIN_MANAGER'].includes(role);
   const [projError, setProjError] = useState('');
   const [projSuccess, setProjSuccess] = useState('');
+  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
 
   const { data: summaryData, isLoading } = useQuery({
-    queryKey: ['finance-summary'],
-    queryFn: () => financeApi.getSummary(),
+    queryKey: ['finance-summary', month],
+    queryFn: () => financeApi.getSummary(month),
   });
 
   const { data: projData } = useQuery({
@@ -53,70 +54,50 @@ export function FinanceSummary() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">
-          Finance Summary
-        </h1>
-        <p className="text-sm text-gray-500 mt-1">
-          P&L overview and revenue projections
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">
+            Finance Summary
+          </h1>
+          <p className="text-sm text-gray-500 mt-1">
+            P&L overview and revenue projections
+          </p>
+        </div>
+        <input
+          type="month"
+          value={month}
+          onChange={e => setMonth(e.target.value)}
+          className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
+        />
       </div>
 
       {/* stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard
-          label="Total Revenue"
+          label="Revenue"
           value={formatCurrency(fin?.totalRevenue || 0)}
           color="green"
-          icon={
-            <svg className="w-5 h-5" fill="none" stroke="currentColor"
-              viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round"
-                strokeWidth={2}
-                d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
-            </svg>
-          }
         />
         <StatCard
-          label="Total Debits"
-          value={formatCurrency(fin?.totalDebits || 0)}
+          label="Purchases"
+          value={formatCurrency(fin?.totalPurchases || 0)}
           color="red"
-          icon={
-            <svg className="w-5 h-5" fill="none" stroke="currentColor"
-              viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round"
-                strokeWidth={2}
-                d="M13 17H5m0 0V9m0 8l8-8 4 4 6-6"/>
-            </svg>
-          }
         />
         <StatCard
-          label="Total Credits"
-          value={formatCurrency(fin?.totalCredits || 0)}
+          label="Gross Profit"
+          value={formatCurrency(fin?.grossProfit || 0)}
+          color={(fin?.grossProfit || 0) >= 0 ? 'green' : 'red'}
+        />
+        <StatCard
+          label="GST Payable"
+          value={formatCurrency(fin?.gstPayable || 0)}
           color="blue"
-          icon={
-            <svg className="w-5 h-5" fill="none" stroke="currentColor"
-              viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2"/>
-            </svg>
-          }
+          sub={`Output ${formatCurrency(fin?.gstOutput || 0)} · Input ${formatCurrency(fin?.gstInput || 0)}`}
         />
         <StatCard
-          label="Net Balance"
-          value={formatCurrency(fin?.netBalance || 0)}
-          color={
-            (fin?.netBalance || 0) >= 0 ? 'green' : 'red'
-          }
-          icon={
-            <svg className="w-5 h-5" fill="none" stroke="currentColor"
-              viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-            </svg>
-          }
+          label="TDS Deducted"
+          value={formatCurrency(fin?.tdsDeducted || 0)}
+          color="purple"
         />
       </div>
 
@@ -128,34 +109,44 @@ export function FinanceSummary() {
             <div className="flex justify-between text-sm">
               <span className="text-gray-500">Allocated</span>
               <span className="font-medium">
-                {formatCurrency(fin?.totalBudgetAllocated || 0)}
+                {formatCurrency(fin?.budgetAllocated || 0)}
               </span>
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-gray-500">Spent</span>
               <span className="font-medium text-red-600">
-                {formatCurrency(fin?.totalBudgetSpent || 0)}
+                {formatCurrency(fin?.budgetSpent || 0)}
+              </span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-500">Committed</span>
+              <span className="font-medium text-yellow-600">
+                {formatCurrency(fin?.budgetCommitted || 0)}
               </span>
             </div>
             <div className="flex justify-between text-sm border-t
               border-gray-100 pt-3">
               <span className="text-gray-500">Remaining</span>
-              <span className="font-semibold text-green-600">
+              <span className={`font-semibold
+                ${(fin?.budgetAllocated || 0) - (fin?.budgetSpent || 0) - (fin?.budgetCommitted || 0) < 0
+                  ? 'text-red-600' : 'text-green-600'}`}>
                 {formatCurrency(
-                  (fin?.totalBudgetAllocated || 0) -
-                  (fin?.totalBudgetSpent || 0)
+                  (fin?.budgetAllocated || 0) -
+                  (fin?.budgetSpent || 0) -
+                  (fin?.budgetCommitted || 0)
                 )}
               </span>
             </div>
             {/* utilization bar */}
-            {fin?.totalBudgetAllocated > 0 && (
+            {fin?.budgetAllocated > 0 && (
               <div className="mt-2">
                 <div className="flex justify-between text-xs
                   text-gray-400 mb-1">
                   <span>Utilization</span>
                   <span>
                     {Math.round(
-                      (fin.totalBudgetSpent / fin.totalBudgetAllocated) * 100
+                      ((Number(fin.budgetSpent) + Number(fin.budgetCommitted || 0)) /
+                        Number(fin.budgetAllocated)) * 100
                     )}%
                   </span>
                 </div>
@@ -164,7 +155,8 @@ export function FinanceSummary() {
                     className="bg-blue-600 h-2 rounded-full transition-all"
                     style={{
                       width: `${Math.min(
-                        (fin.totalBudgetSpent / fin.totalBudgetAllocated) * 100,
+                        ((Number(fin.budgetSpent) + Number(fin.budgetCommitted || 0)) /
+                          Number(fin.budgetAllocated)) * 100,
                         100
                       )}%`
                     }}

@@ -66,6 +66,15 @@ export function Ledger() {
         </span>
       ),
     },
+    {
+      key: 'account',
+      label: 'Account',
+      render: (row) => (
+        <span className="text-xs text-gray-500">
+          {row.account?.replace('_', ' ')}
+        </span>
+      ),
+    },
   ];
 
   return (

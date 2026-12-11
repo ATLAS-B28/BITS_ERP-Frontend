@@ -28,6 +28,9 @@ export const forecastApi = {
 
   getInventoryProjection: () =>
     aiApi.get('/forecast/inventory-projection'),
+
+  getBudgetBurn: () => aiApi.get('/forecast/budget-burn'),
+getStockCover: (leadTime = 7) => aiApi.get(`/forecast/stock-cover?lead_time=${leadTime}`),
 };
 
 export const chatApi = {

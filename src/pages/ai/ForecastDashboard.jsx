@@ -20,10 +20,27 @@ const PERIOD_OPTIONS = [
   { value: 90, label: '90 days' },
 ];
 
+
+const flag = {
+  ON_TRACK: 'bg-green-100 text-green-700', AT_RISK: 'bg-yellow-100 text-yellow-700',
+  OVER: 'bg-red-100 text-red-700', NO_DATA: 'bg-gray-100 text-gray-600',
+  CRITICAL: 'bg-red-100 text-red-700', LOW: 'bg-yellow-100 text-yellow-700',
+  OK: 'bg-green-100 text-green-700', NO_DEMAND: 'bg-gray-100 text-gray-600',
+};
+
 export function ForecastDashboard() {
   const [revPeriods, setRevPeriods] = useState(30);
   const [demandPeriods, setDemandPeriods] = useState(30);
+  const [leadTime, setLeadTime] = useState(7);
 
+  const { data: burnData } = useQuery({
+  queryKey: ['budget-burn'], queryFn: () => forecastApi.getBudgetBurn(),
+});
+const { data: coverData } = useQuery({
+  queryKey: ['stock-cover', leadTime], queryFn: () => forecastApi.getStockCover(leadTime),
+});
+const burns = burnData?.data?.budgets || [];
+const cover = coverData?.data?.products || [];
   const { data: revData, isLoading: revLoading, refetch: refetchRev } = useQuery({
     queryKey: ['revenue-forecast', revPeriods],
     queryFn: () => forecastApi.getRevenueForecast(revPeriods),
@@ -293,6 +310,72 @@ export function ForecastDashboard() {
           </ResponsiveContainer>
         )}
       </Card>
+      <Card>
+  <CardHeader title="Budget Burn" subtitle="Projected spend at period end, from the current daily rate" />
+  {burns.length === 0 ? (
+    <p className="text-sm text-gray-400 py-6 text-center">No active budgets</p>
+  ) : burns.map(b => {
+    const used = b.allocated > 0 ? ((b.spent + b.committed) / b.allocated) * 100 : 0;
+    const proj = b.allocated > 0 ? (b.projected_at_period_end / b.allocated) * 100 : 0;
+    return (
+      <div key={b.budget_id} className="py-3 border-b border-gray-100 last:border-0">
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-medium text-gray-800">
+            {b.name} <span className="text-xs text-gray-400">· {b.category}</span>
+          </p>
+          <span className={`text-xs px-2 py-0.5 rounded-full ${flag[b.forecast_status]}`}>
+            {b.forecast_status.replace('_', ' ')}
+          </span>
+        </div>
+        <div className="relative w-full bg-gray-100 rounded-full h-2 mt-2">
+          <div className="absolute h-2 rounded-full bg-blue-200" style={{ width: `${Math.min(proj, 100)}%` }} />
+          <div className="absolute h-2 rounded-full bg-blue-600" style={{ width: `${Math.min(used, 100)}%` }} />
+        </div>
+        <p className="text-xs text-gray-500 mt-1">
+          {formatCurrency(b.spent)} spent + {formatCurrency(b.committed)} committed of {formatCurrency(b.allocated)}
+          {' · '}≈ {formatCurrency(b.avg_daily_spend)}/day · projected {formatCurrency(b.projected_at_period_end)}
+          {b.run_out_date && <span className="text-yellow-700"> · runs out about {b.run_out_date}</span>}
+        </p>
+      </div>
+    );
+  })}
+</Card>
+
+<Card>
+  <CardHeader title="Stock Cover" subtitle="Days of stock left at recent demand"
+    action={
+      <select value={leadTime} onChange={e => setLeadTime(Number(e.target.value))}
+        className="text-sm border border-gray-300 rounded-lg px-3 py-1.5">
+        {[3, 7, 14, 21, 30].map(d => <option key={d} value={d}>Lead time {d}d</option>)}
+      </select>
+    } />
+  <div className="overflow-x-auto">
+    <table className="w-full text-sm">
+      <thead><tr className="border-b border-gray-200">
+        {['Product', 'Stock', 'Demand/day', 'Days left', 'Reorder by', 'Suggest', ''].map(h => (
+          <th key={h} className="text-left text-xs text-gray-500 font-medium py-2 pr-3">{h}</th>
+        ))}
+      </tr></thead>
+      <tbody>
+        {cover.map(p => (
+          <tr key={p.product} className="border-b border-gray-100">
+            <td className="py-2 pr-3 font-medium text-gray-800">{p.product}</td>
+            <td className="py-2 pr-3">{p.stock}</td>
+            <td className="py-2 pr-3">{p.avg_daily_demand}</td>
+            <td className="py-2 pr-3">{p.days_cover ?? '—'}</td>
+            <td className="py-2 pr-3">{p.reorder_by ?? '—'}</td>
+            <td className="py-2 pr-3">{p.suggested_order_qty || '—'}</td>
+            <td className="py-2">
+              <span className={`text-xs px-2 py-0.5 rounded-full ${flag[p.status]}`}>
+                {p.status.replace('_', ' ')}
+              </span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</Card>
     </div>
   );
 }
